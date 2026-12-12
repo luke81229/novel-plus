@@ -1,6 +1,6 @@
 import {prepareChapter, restoreChapter} from './speech-ahead.js?v=1';
 import {speechBuffer} from './speech-buffer.js?v=8';
-import {setupModels, workerUrl} from './speech-models.js?v=3';
+import {setupModels, workerUrl} from './speech-models.js?v=4';
 
 // One short utterance at a time. Some mobile engines cancel instead of pausing.
 (() => {
@@ -118,7 +118,7 @@ import {setupModels, workerUrl} from './speech-models.js?v=3';
             (v ? ' · ' + voiceName(v) : '');
     }
     let ai = null, position = 0;
-    const {models, primary, preload, missing:markMissing} = setupModels({
+    const {models, primary, missing:markMissing} = setupModels({
         dialog, english, tw, read, save, onChange: packChanged
     });
     // deviceMemory is unavailable on LAN HTTP and in some browsers.
@@ -820,13 +820,6 @@ import {setupModels, workerUrl} from './speech-models.js?v=3';
         listVoices();
         play();
     });
-    function schedulePreload() {
-        if (locked || !content.textContent.trim()) return;
-        if (window.requestIdleCallback) window.requestIdleCallback(preload, {timeout:5000});
-        else setTimeout(preload, 1500);
-    }
-    if (document.readyState === 'complete') schedulePreload();
-    else window.addEventListener('load', schedulePreload, {once:true});
     window.addEventListener('pagehide', reset);
     display(0);
     try {
