@@ -1,0 +1,3 @@
+com.java2nb.crawl.autoconfigure.XiaoshuoLegacyDataSourceAutoConfiguration
+com.java2nb.crawl.autoconfigure.CrawlPrimaryJdbcTemplateAutoConfiguration
+com.java2nb.crawl.autoconfigure.CrawlDbHealthContributorAutoConfiguration

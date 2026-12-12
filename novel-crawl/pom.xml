@@ -20,6 +20,13 @@
             <artifactId>novel-common</artifactId>
         </dependency>
 
+        <!-- 与 novel-front 一致：pic.save.storage=OSS 时上传封面 -->
+        <dependency>
+            <groupId>com.aliyun.oss</groupId>
+            <artifactId>aliyun-sdk-oss</artifactId>
+            <version>${aliyun-sdk-oss.version}</version>
+        </dependency>
+
         <dependency>
             <groupId>org.yaml</groupId>
             <artifactId>snakeyaml</artifactId>
@@ -58,6 +65,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+
+        <!-- 主库 JdbcTemplate；与 mybatis 并存，并保证显式 jdbcTemplate Bean 可装配 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
     </dependencies>
 
     <build>
@@ -83,6 +96,7 @@
                                     <fileset dir="${basedir}/src/main/resources">
                                         <include name="application.yml"/>
                                         <include name="application-prod.yml"/>
+                                        <include name="application-oss.yml"/>
                                     </fileset>
                                     <fileset dir="${basedir}/../novel-common/src/main/resources">
                                         <include name="application-common.yml"/>

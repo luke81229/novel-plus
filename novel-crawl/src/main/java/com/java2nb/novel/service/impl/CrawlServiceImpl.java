@@ -1,5 +1,6 @@
 package com.java2nb.novel.service.impl;
 
+import com.java2nb.novel.core.crawl.ChapterProgress;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.pagehelper.PageHelper;
 import com.java2nb.novel.core.cache.CacheKey;
@@ -15,8 +16,10 @@ import com.java2nb.novel.mapper.CrawlSingleTaskDynamicSqlSupport;
 import com.java2nb.novel.mapper.CrawlSingleTaskMapper;
 import com.java2nb.novel.mapper.CrawlSourceDynamicSqlSupport;
 import com.java2nb.novel.mapper.CrawlSourceMapper;
+import com.java2nb.novel.entity.BookIndex;
 import com.java2nb.novel.service.BookService;
 import com.java2nb.novel.service.CrawlService;
+import com.java2nb.novel.utils.Constants;
 import com.java2nb.novel.utils.CrawlHttpClient;
 import com.java2nb.novel.vo.CrawlSingleTaskVO;
 import com.java2nb.novel.vo.CrawlSourceVO;
@@ -36,6 +39,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -44,6 +48,9 @@ import static org.mybatis.dynamic.sql.SqlBuilder.isEqualTo;
 import static org.mybatis.dynamic.sql.select.SelectDSL.select;
 
 /**
+ * 爬虫源管理、分类列表采集、单书入库编排。
+ * <p>进度日志前缀 {@code crawl:}，文案为英文。</p>
+ *
  * @author Administrator
  */
 @Service
@@ -64,6 +71,7 @@ public class CrawlServiceImpl implements CrawlService {
     private final IdWorker idWorker = IdWorker.INSTANCE;
 
     private final CrawlHttpClient crawlHttpClient;
+
 
 
     @Override
@@ -128,7 +136,8 @@ public class CrawlServiceImpl implements CrawlService {
                     }
                 }
             }
-
+            log.info("crawl: source stopped sourceId={} interruptedThreads={}", sourceId,
+                runningCrawlThreadId == null ? 0 : runningCrawlThreadId.size());
 
         } else {
             //开启
@@ -152,8 +161,11 @@ public class CrawlServiceImpl implements CrawlService {
 
                 }
                 cacheService.setObject(CacheKey.RUNNING_CRAWL_THREAD_KEY_PREFIX + sourceId, threadIds);
+                log.info("crawl: source started sourceId={} categoryThreads={}", sourceId, threadIds.size());
 
-
+            } else {
+                log.info("crawl: source start ignored, already running sourceId={} dbStatus={}", sourceId,
+                    realSourceStatus);
             }
 
 
@@ -247,6 +259,9 @@ public class CrawlServiceImpl implements CrawlService {
      */
     @Override
     public void parseBookList(int catId, RuleBean ruleBean, Integer sourceId) {
+        // 按分类分页拉列表并逐本 parseBookAndSave
+        log.info("crawl: category list thread started sourceId={} catId={} threadId={}", sourceId, catId,
+            Thread.currentThread().threadId());
 
         //当前页码1
         int page = 1;
@@ -269,9 +284,14 @@ public class CrawlServiceImpl implements CrawlService {
                         // 拼接分类URL
                         catBookListUrl = catIdRule.replace("{page}", page + "");
                     }
-                    log.info("catBookListUrl：{}", catBookListUrl);
+                    log.info("crawl: category list page sourceId={} catId={} page={}/{} url={}", sourceId, catId, page,
+                        totalPage, catBookListUrl);
 
                     String bookListHtml = crawlHttpClient.get(catBookListUrl, ruleBean.getCharset());
+                    if (bookListHtml == null) {
+                        log.warn("crawl: category list HTML empty sourceId={} catId={} page={} url={}", sourceId, catId,
+                            page, catBookListUrl);
+                    }
                     if (bookListHtml != null) {
                         Pattern bookIdPatten = Pattern.compile(ruleBean.getBookIdPatten());
                         Matcher bookIdMatcher = bookIdPatten.matcher(bookListHtml);
@@ -286,9 +306,12 @@ public class CrawlServiceImpl implements CrawlService {
                                 }
 
                                 String bookId = bookIdMatcher.group(1);
+                                log.debug("crawl: list matched sourceBookId={} sourceId={} catId={}", bookId, sourceId,
+                                    catId);
                                 parseBookAndSave(catId, ruleBean, sourceId, bookId);
                             } catch (Exception e) {
-                                log.error(e.getMessage(), e);
+                                log.error("crawl: single book parse failed sourceId={} catId={} page={} err={}",
+                                    sourceId, catId, page, e.getMessage(), e);
                             }
 
                             isFindBookId = bookIdMatcher.find();
@@ -300,71 +323,128 @@ public class CrawlServiceImpl implements CrawlService {
                         if (isFindTotalPage) {
 
                             totalPage = Integer.parseInt(totalPageMatcher.group(1));
+                            log.info("crawl: category list totalPage sourceId={} catId={} totalPage={}", sourceId, catId,
+                                totalPage);
 
                         }
 
 
                     }
+                } else {
+                    log.debug("crawl: catIdRule missing for catId={}, skip category", catId);
                 }
             } catch (Exception e) {
-                log.error(e.getMessage(), e);
+                log.error("crawl: category list loop error sourceId={} catId={} page={} err={}", sourceId, catId, page,
+                    e.getMessage(), e);
             }
             if (page == totalPage) {
                 // 第一遍采集完成，翻到第一页，继续第二次采集，适用于分页数比较少的最近更新列表
+                log.info("crawl: category list round done, reset to page 1 sourceId={} catId={} totalPage={}", sourceId,
+                    catId, totalPage);
                 page = 0;
             }
 
             page += 1;
         }
 
-
+        log.info("crawl: category list thread finished sourceId={} catId={}", sourceId, catId);
     }
 
     @Override
     public boolean parseBookAndSave(int catId, RuleBean ruleBean, Integer sourceId, String bookId) {
+        return parseBookAndSave(catId, ruleBean, sourceId, bookId, false);
+    }
+
+    @Override
+    public boolean parseBookAndSave(int catId, RuleBean ruleBean, Integer sourceId, String bookId,
+        boolean deferPostProcessing) {
+        return parseBookAndSave(catId, ruleBean, sourceId, bookId, deferPostProcessing, new ChapterProgress());
+    }
+
+    @Override
+    public boolean parseBookAndSave(int catId, RuleBean ruleBean, Integer sourceId, String bookId,
+        boolean deferPostProcessing, ChapterProgress progress) {
+        log.info("crawl: begin book ingest sourceId={} catId={} sourceBookId={}", sourceId, catId, bookId);
 
         final AtomicBoolean parseResult = new AtomicBoolean(false);
+        final AtomicReference<Long> completedBookId = new AtomicReference<>();
 
         crawlParser.parseBook(ruleBean, bookId, book -> {
             if (book.getBookName() == null || book.getAuthorName() == null) {
+                log.warn("crawl: skip ingest, title or author empty sourceBookId={} bookName={} author={}", bookId,
+                    book.getBookName(), book.getAuthorName());
                 return;
             }
-            //这里只做新书入库，查询是否存在这本书
             Book existBook = bookService.queryBookByBookNameAndAuthorName(book.getBookName(), book.getAuthorName());
-            //如果该小说不存在，则可以解析入库，但是标记该小说正在入库，30分钟之后才允许再次入库
-            if (existBook == null) {
-                //没有该书，可以入库
-                book.setCatId(catId);
-                //根据分类ID查询分类
-                book.setCatName(bookService.queryCatNameByCatId(catId));
-                if (catId == 7) {
-                    //女频
-                    book.setWorkDirection((byte) 1);
-                } else {
-                    //男频
-                    book.setWorkDirection((byte) 0);
-                }
-                book.setCrawlBookId(bookId);
-                book.setCrawlSourceId(sourceId);
-                book.setCrawlLastTime(new Date());
-                book.setId(idWorker.nextId());
-                //解析章节目录
-                boolean parseIndexContentResult = crawlParser.parseBookIndexAndContent(bookId, book, ruleBean,
-                    new HashMap<>(0), chapter -> {
-                        bookService.saveBookAndIndexAndContent(book, chapter.getBookIndexList(),
-                            chapter.getBookContentList());
-                    });
-                parseResult.set(parseIndexContentResult);
-
-            } else {
-                //只更新书籍的爬虫相关字段
-                bookService.updateCrawlProperties(existBook.getId(), sourceId, bookId);
-                parseResult.set(true);
+            if (existBook != null) {
+                completedBookId.set(existBook.getId());
+                ingestChaptersForExistingBook(existBook, book, bookId, ruleBean, sourceId, parseResult, progress);
+                return;
             }
+            // 新书：落章前再查一次，避免并发下已入库却仍走「全新开采」
+            Book raced = bookService.queryBookByBookNameAndAuthorName(book.getBookName(), book.getAuthorName());
+            if (raced != null) {
+                completedBookId.set(raced.getId());
+                log.info("crawl: new ingest path switched to existing npBookId={} sourceBookId={} title={}",
+                    raced.getId(), bookId, book.getBookName());
+                ingestChaptersForExistingBook(raced, book, bookId, ruleBean, sourceId, parseResult, progress);
+                return;
+            }
+            book.setCatId(catId);
+            book.setCatName(bookService.queryCatNameByCatId(catId));
+            if (catId == 7) {
+                book.setWorkDirection((byte) 1);
+            } else {
+                book.setWorkDirection((byte) 0);
+            }
+            book.setCrawlBookId(bookId);
+            book.setCrawlSourceId(sourceId);
+            book.setCrawlLastTime(new Date());
+            book.setId(idWorker.nextId());
+            completedBookId.set(book.getId());
+            boolean parseIndexContentResult = crawlParser.parseBookIndexAndContent(bookId, book, ruleBean,
+                new HashMap<>(0), progress, chapter -> {
+                    bookService.saveBookAndIndexAndContent(book, chapter.getBookIndexList(),
+                        chapter.getBookContentList());
+                });
+            parseResult.set(parseIndexContentResult);
+            log.info("crawl: new book ingest finished npBookId={} sourceBookId={} title={} chapterParseOk={}",
+                book.getId(), bookId, book.getBookName(), parseIndexContentResult);
         });
 
+        if (parseResult.get() && !deferPostProcessing && completedBookId.get() != null) {
+            bookService.completeCrawlBook(completedBookId.get());
+        }
         return parseResult.get();
 
+    }
+
+    /**
+     * 已存在书名+作者：先写爬虫元数据，再按配置做增量/全量章节目录与正文；与源站 bookId 变更后也续采。
+     */
+    private void ingestChaptersForExistingBook(Book existBookRow, Book parsedFromSource, String sourceBookId,
+        RuleBean ruleBean, Integer sourceId, AtomicBoolean parseResult, ChapterProgress progress) {
+        bookService.updateCrawlProperties(existBookRow.getId(), sourceId, sourceBookId);
+        Book fresh = bookService.queryBookById(existBookRow.getId());
+        if (fresh == null) {
+            log.warn("crawl: exist book missing after crawl meta update npBookId={}", existBookRow.getId());
+            parseResult.set(false);
+            return;
+        }
+        Map<Integer, BookIndex> existBookIndexMap = bookService.queryExistBookIndexMap(fresh.getId());
+        parsedFromSource.setId(fresh.getId());
+        parsedFromSource.setWordCount(fresh.getWordCount());
+        if (fresh.getPicUrl() != null && fresh.getPicUrl().contains(Constants.LOCAL_PIC_PREFIX)) {
+            parsedFromSource.setPicUrl(null);
+        }
+        // Parser 根据 incremental-chapter-persist 决定逐章或整批提交，两种模式均实际更新旧书。
+        boolean chapterOk = crawlParser.parseBookIndexAndContent(sourceBookId, parsedFromSource, ruleBean,
+            existBookIndexMap, progress,
+            chapter -> bookService.updateBookAndIndexAndContent(parsedFromSource, chapter.getBookIndexList(),
+                chapter.getBookContentList(), existBookIndexMap));
+        parseResult.set(chapterOk);
+        log.info("crawl: exist book chapter ingest npBookId={} sourceBookId={} title={} chapterParseOk={}",
+            fresh.getId(), sourceBookId, parsedFromSource.getBookName(), chapterOk);
     }
 
     @Override

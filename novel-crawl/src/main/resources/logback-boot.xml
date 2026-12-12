@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- scan：外置 file:config/logback-boot.xml 时周期性重载 -->
-<configuration scan="true" scanPeriod="60 seconds">
+<configuration scan="true" scanPeriod="30 seconds">
     <!-- 彩色日志依赖的渲染类 -->
     <conversionRule conversionWord="clr" converterClass="org.springframework.boot.logging.logback.ColorConverter" />
     <conversionRule conversionWord="wex" converterClass="org.springframework.boot.logging.logback.WhitespaceThrowableProxyConverter" />
@@ -56,11 +56,12 @@
     <Logger name="org.apache.shardingsphere" level="WARN"/>
     <Logger name="ShardingSphere-SQL" level="WARN"/>
 
-    <!-- 指定项目中某个包，当有日志操作行为时的日志记录级别 -->
-    <!-- com.java2nb 为根包，也就是只要是发生在这个根包下面的所有日志操作行为的权限都是DEBUG -->
-    <!-- 级别依次为【从高到低】：FATAL > ERROR > WARN > INFO > DEBUG > TRACE -->
-    <logger name="com.java2nb" level="INFO" additivity="false">
+    <!-- 采集进度：默认 INFO 即可看到前缀 crawl: / legacy: 的日志；要看每章 URL 可把本 logger 改为 DEBUG -->
+    <!-- 级别从高到低：FATAL > ERROR > WARN > INFO > DEBUG > TRACE -->
+    <logger name="com.java2nb" level="ERROR" additivity="false">
         <appender-ref ref="STDOUT" />
         <appender-ref ref="FILE" />
     </logger>
+    <logger name="com.java2nb.novel.xiaoshuo" level="INFO"/>
+    <logger name="com.java2nb.novel.core.crawl.CrawlParser" level="INFO"/>
 </configuration>

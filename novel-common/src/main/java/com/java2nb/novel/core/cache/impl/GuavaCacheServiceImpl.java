@@ -138,7 +138,7 @@ public class GuavaCacheServiceImpl implements CacheService, InitializingBean, Di
             root.set("stringCache", objectMapper.valueToTree(stringCache.asMap()));
             root.set("objectCache", objectMapper.valueToTree(objectCache.asMap()));
             objectMapper.writerWithDefaultPrettyPrinter().writeValue(new File(PERSIST_FILE), root);
-            log.info("Cache persisted to file: {}", PERSIST_FILE);
+            log.debug("Cache persisted to file: {}", PERSIST_FILE);
         } catch (Exception e) {
             log.error("Failed to persist cache to file: {}", e.getMessage(), e);
         }

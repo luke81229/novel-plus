@@ -1,0 +1,3 @@
+# 默认允许抓取；可按需在 Nginx 或此处补充 Disallow 规则
+User-agent: *
+Disallow:

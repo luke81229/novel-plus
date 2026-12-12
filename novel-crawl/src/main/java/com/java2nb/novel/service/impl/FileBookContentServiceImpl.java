@@ -32,4 +32,16 @@ public class FileBookContentServiceImpl implements BookContentService {
     public void updateBookContent(BookContent bookContent,Long bookId) {
         FileUtil.writeContentToFile(fileSavePath,"/"+bookId+"/"+bookContent.getIndexId()+".txt",bookContent.getContent());
     }
+
+    @Override
+    public String readContent(Long bookId, Long indexId) {
+        var path = java.nio.file.Path.of(fileSavePath, bookId.toString(), indexId + ".txt");
+        try {
+            return java.nio.file.Files.readString(path, java.nio.charset.Charset.defaultCharset());
+        } catch (java.nio.file.NoSuchFileException e) {
+            return null;
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
 }

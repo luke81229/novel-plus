@@ -61,5 +61,30 @@ public class RuleBean {
 
     private String filterContent;
 
+    // ---------- 老站热度 → 源站 POST 搜索（可选；与 parseBookList 独立） ----------
+
+    /**
+     * POST 搜索页完整 URL，例如 {@code http://www.xbiqugu.la/modules/article/waps.php}。
+     */
+    private String searchPostUrl;
+
+    /**
+     * {@code application/x-www-form-urlencoded} 请求体模板；{@code {keyword}} 会被替换为
+     * {@link java.net.URLEncoder#encode(String, java.nio.charset.Charset) UTF-8} 后的书名（与老站 {@code novel.name} 一致）。
+     * 示例：{@code searchkey={keyword}}
+     */
+    private String searchPostFormTemplate;
+
+    /**
+     * 搜索页 HTML 字符编码；不填则用 {@link #charset}。
+     */
+    private String searchPostCharset;
+
+    /**
+     * 在搜索结果 HTML 上反复 {@link java.util.regex.Matcher#find()}：第 1 捕获组为<strong>源站小说 ID</strong>（与 {@link #bookDetailUrl} 中 id 一致），
+     * 第 2 捕获组为<strong>展示书名</strong>（须与老站 {@code novel.name} 完全一致才采用该 id）。
+     */
+    private String searchResultEntryPatten;
+
 
 }

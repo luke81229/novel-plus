@@ -1,0 +1,7 @@
+{
+  "_comment": "合并进爬虫源 crawl_rule JSON 的片段示例（须与站点实际 HTML 一致后调整 searchResultEntryPatten）",
+  "searchPostUrl": "http://www.xbiqugu.la/modules/article/waps.php",
+  "searchPostFormTemplate": "searchkey={keyword}",
+  "searchPostCharset": "UTF-8",
+  "searchResultEntryPatten": "<a[^>]+href=\"/book/(\\d+)/\"[^>]*>([^<]+)</a>"
+}

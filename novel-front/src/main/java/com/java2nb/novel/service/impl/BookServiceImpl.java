@@ -73,6 +73,9 @@ public class BookServiceImpl implements BookService {
     @Value("${pic.save.path}")
     private String picSavePath;
 
+    @Value("${novel.home.update-rank-cache-seconds:30}")
+    private long updateRankCacheSeconds;
+
     private final FrontBookSettingMapper bookSettingMapper;
 
     private final FrontBookMapper bookMapper;
@@ -193,7 +196,7 @@ public class BookServiceImpl implements BookService {
         if (result == null || result.size() == 0) {
             List<Book> bookPOList = listRank((byte) 2, 23);
             result = BeanUtil.copyList(bookPOList, BookVO.class);
-            cacheService.setObject(CacheKey.INDEX_UPDATE_BOOK_KEY, result, 60 * 10);
+            cacheService.setObject(CacheKey.INDEX_UPDATE_BOOK_KEY, result, Math.max(1, updateRankCacheSeconds));
         }
         return result;
     }

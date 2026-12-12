@@ -1,5 +1,6 @@
 package com.java2nb.novel.service;
 
+import com.java2nb.novel.core.crawl.ChapterProgress;
 import io.github.xxyopen.model.page.PageBean;
 import com.java2nb.novel.core.crawl.RuleBean;
 import com.java2nb.novel.entity.CrawlSingleTask;
@@ -54,6 +55,13 @@ public interface CrawlService {
      * @return true:成功，false:失败
      * */
     boolean parseBookAndSave(int catId, RuleBean ruleBean, Integer sourceId, String bookId);
+
+    /** deferPostProcessing=true 时由调用方在独立断点阶段执行老库同步及封面转存。 */
+    boolean parseBookAndSave(int catId, RuleBean ruleBean, Integer sourceId, String bookId,
+        boolean deferPostProcessing);
+
+    boolean parseBookAndSave(int catId, RuleBean ruleBean, Integer sourceId, String bookId,
+        boolean deferPostProcessing, ChapterProgress progress);
 
     /**
      * 根据爬虫状态查询爬虫源集合

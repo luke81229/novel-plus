@@ -12,5 +12,5 @@ public interface BookContentService {
 
     void updateBookContent(BookContent bookContent,Long bookId);
 
-
+    String readContent(Long bookId, Long indexId);
 }

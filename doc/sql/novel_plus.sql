@@ -2921,6 +2921,8 @@ CREATE TABLE `website_info`
     qq             varchar(20)  NOT NULL COMMENT '站长QQ',
     logo           varchar(200) NOT NULL COMMENT '网站logo图片（默认）',
     logo_dark      varchar(200) NOT NULL COMMENT '网站logo图片（深色）',
+    head_code      TEXT NULL COMMENT '可选，紧跟 <head> 的可信 HTML',
+    body_code      TEXT NULL COMMENT '可选，紧跟 <body> 的可信 HTML',
     create_time    datetime     null comment '创建时间',
     create_user_id bigint       null comment '创建人ID',
     update_time    datetime     null comment '更新时间',

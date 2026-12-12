@@ -6,8 +6,24 @@ server:
       timeout: 1D
 
 spring:
+  datasource:
+    # ShardingSphere 已管理物理连接池，外层直接创建逻辑连接，关闭时及时归还物理连接。
+    type: org.springframework.jdbc.datasource.DriverManagerDataSource
   profiles:
     active: dev
+    # 加载同目录 application-oss.yml（novel.file），与 novel-front 一致；未用 OSS 时可留空占位
+    include: oss
+
+# 与 novel-front 的 pic.save 一致：1=保留采集到的网络封面；2=主库事务提交后异步转存到本地或 OSS（front 定时任务仍可兜底）。
+# type=2 时支持 POST crawl/scheduleBookCoverPersist（书 id：npBookId / npBookIds / npBookIdsCsv；可选 coverUrl=远程 http(s)，仅单本）
+pic:
+  save:
+    type: 2
+    storage: local
+    path: /var/pic
+    # 以下两项仅在 type=2 时由 CrawlBookPicPersistService 使用：启动后重试 crawl_xiaoshuo_novel_map 中封面未成功的书
+    startup-retry-map-covers: true
+    startup-retry-map-covers-max: 500
 
 #登录用户名密码
 admin:
@@ -16,12 +32,92 @@ admin:
 
 
 
+# 老站 xiaoshuodb 异步同步（默认关闭；开启需配置 datasource 并执行 doc/sql/20260412_crawl_xiaoshuo_novel_map.sql）
+xiaoshuodb:
+  sync:
+    enabled: true
+    legacy-schema: xiaoshuodb
+    read-url-prefix: https://xiaoweinovel.com/
+    site-id: 33
+    persist-mapping: true
+    # 为 true 时：novel_plus.crawl_xiaoshuo_novel_map 已有该 np_book_id 则不再写 xiaoshuodb（防重复）；连载仍要同步章节到老库时请 false
+    skip-if-already-mapped: false
+    # 老库已存在该书时：仅 INSERT 老库尚未有的章节（按 note 中主库 book_index.id）；新书仍全量写章节。需改回全量删插时设 false
+    incremental-chapter-sync: true
+    # 整本采集完成后的异步同步合并窗口（毫秒）；热榜统一在 LEGACY 阶段立即同步。
+    async-sync-interval-ms: 30000
+    # 为 true：仅当 novel 末章字段与 chapter_* 的 MAX(order_id)、COUNT 均与主库一致时才跳过 SELECT note（两种判定同时成立）
+    skip-incremental-chapter-scan-when-novel-last-chapter-matches: true
+    # 老站访问量 → 源站 POST 搜索入库（POST crawl/scheduleHotIngestFromLegacy）；单次条数上限与默认 cat_id
+    # 断点表 doc/sql/20260413_crawl_hot_ingest_checkpoint.sql；可选 restart=true 强制从头
+    # 已采集书补同步到老库（POST crawl/scheduleXiaoshuoLegacySync，参数 npBookId / npBookIds / npBookIdsCsv）
+    hot-ingest:
+      default-cat-id: 1
+      max-batch: 100
+      resume-on-startup: true
+    datasource:
+      pool:
+        # 针对远程链路：空闲连接每分钟保活，适度提前回收；不能替代网络故障排查。
+        keepalive-time-ms: 60000
+        max-lifetime-ms: 600000
+        idle-timeout-ms: 120000
+      url: jdbc:mysql://85.189.89.96:3306/xiaoshuodb?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai
+      username: root
+      password: 5e40e33fb7362361
+    # novel_plus.book.cat_id（= book_category.id）→ 老库 novel.channel_id / category_id（仅新书 INSERT 时用）
+    # 无匹配时：若 book.work_direction 有值则 channel_id=男1/女2，category_id 仍用 novel-defaults
+    cat-mapping:
+      - cat-id: 1
+        channel-id: 1
+        category-id: 3
+      - cat-id: 2
+        channel-id: 1
+        category-id: 5
+      - cat-id: 3
+        channel-id: 1
+        category-id: 7
+      - cat-id: 4
+        channel-id: 1
+        category-id: 8
+      - cat-id: 5
+        channel-id: 1
+        category-id: 12
+      - cat-id: 6
+        channel-id: 1
+        category-id: 10
+      - cat-id: 7
+        channel-id: 2
+        category-id: 26
+    # 仅「老库无匹配、新 INSERT novel」时使用；已有书只 UPDATE source/chapter，不用下列分类默认值。
+    novel-defaults:
+      # novel.channel_id = category.id：1=男生(boy) 2=女生(girl)
+      channel-id: 1
+      # novel.category_id = category.id（二级，pid=1 男频示例）：3玄幻 5武侠 6仙侠 7都市 8历史 9军事 10游戏 11竞技 12科幻 13灵异 14其他；
+      # pid=2 女频：15总裁豪门 16穿越重生 17古典架空 18宫斗宅斗 19都市现言 20仙侠玄幻 21青春校园 22游戏竞技 23科幻灵异 24耽美同人 25女尊王朝 26其他类型
+      category-id: 3
+      sub-category-id: 0
+      is-over: 0
+      push-id: 0
+      # 插入瞬间占位即可；同步逻辑会把 novel.order_id 设为「章节总数」并与 chapter_* 一致
+      order-id: 0
+      source-id: 33
+      status: 1
+      type: 0
+      caption: ""
+
 crawl:
+  # 为 true 时每成功解析一章即提交主库（book / book_index / book_content），中断后可从已入库章节继续；为 false 保持原有一批提交
+  incremental-chapter-persist: true
+  # 每章正文 HTTP 请求后的随机休眠（毫秒），减轻源站压力；单本任务队列（后台单本采集）中不生效，见 CrawlParser 线程上下文
+  chapter-human-gap:
+    enabled: true
+    min-ms: 300
+    max-ms: 3000
   update:
     #爬虫自动更新的线程数
     #建议小说数量不多或者正在运行新书入库爬虫的情况下设置为1即可
     #随着小说数量的增多可以逐渐增加，但建议不要超出CPU的线程数
-    thread: 1
+    thread: 0
   # 采集间隔时间，单位：毫秒
   interval:
     min: 300

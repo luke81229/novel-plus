@@ -69,6 +69,16 @@ public interface BookService {
     void updateBookAndIndexAndContent(Book book,  List<BookIndex> bookIndexList, List<BookContent> bookContentList, Map<Integer, BookIndex> existBookIndexMap);
 
     /**
+     * 采集时按章入库：单章事务写入主表/目录/正文，并刷新 {@code existBookIndexMap}，便于中断后续采。
+     * <p>若 {@code book} 在库中尚不存在行，则在本方法内执行首次 {@code insertSelective(book)}。</p>
+     */
+    void appendCrawlChapterChunk(Book book, BookIndex bookIndex, BookContent bookContent,
+        Map<Integer, BookIndex> existBookIndexMap);
+
+    /** 本书本轮采集全部写入主库后调用一次，统一安排老库同步和封面转存。 */
+    void completeCrawlBook(Long bookId);
+
+    /**
      * 更新一下最后一次的抓取时间
      * @param bookId 小说ID
      * */
@@ -82,4 +92,16 @@ public interface BookService {
      * @return 小说对象
      * */
     Book queryBookByBookNameAndAuthorName(String bookName, String authorName);
+
+    /**
+     * 按主键加载完整书籍行（含爬虫元数据），供增量续采等使用。
+     */
+    Book queryBookById(Long id);
+
+    /**
+     * 主库是否已有该 {@code book.id} 对应的书籍行（用于增量采集判断「仅无新章」与「尚未入库」）。
+     */
+    boolean bookExistsById(Long bookId);
+
+    String readChapterContent(Long bookId, BookIndex index);
 }

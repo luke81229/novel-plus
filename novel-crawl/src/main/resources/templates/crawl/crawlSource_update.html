@@ -22,6 +22,8 @@
             <ul class="log_list">
                 <li><a class="link_1 on" href="/">爬虫源管理</a></li>
                 <li><a class="link_1" href="/crawl/crawlSingleTask_list.html">单本采集管理</a></li>
+                <li><a class="link_1" href="/crawl/xiaoshuo_legacy_sync.html">老库同步</a></li>
+                <li><a class="link_1" href="/crawl/book_cover_persist.html">封面转存</a></li>
                 <li><a class="link_1" href="/crawl/crawlSource_test.html" target="_blank">规则测试</a></li>
                 <!--<li><a class="link_1 " href="/user/userinfo.html">批量小说爬取</a></li>
                 <li><a class="link_4 " href="/user/favorites.html">单本小说爬取</a></li>-->
@@ -150,7 +152,19 @@
                                 示例：<b>&lt;div\s+id=&quot;content_tip&quot;&gt;\s*&lt;b&gt;([^/]+)&lt;/b&gt;\s*&lt;/div&gt;</b>
                                 <li><textarea id="filterContent"
                                               placeholder="过滤内容（多个内容换行）" rows="5" cols="52"></textarea></li>
-
+                                <li style="margin-top:12px"><b>老站热度入库（可选）</b>：三项都填齐后台「热度入库」才会按老站榜单 POST 搜索；否则跳过。表单里书名占位符必须为 <b>{keyword}</b>；正则两个捕获组：1=源站 bookId（与详情 URL 规则一致），2=列表上的书名。</li>
+                                示例：<b>http://www.xbiqugu.la/modules/article/waps.php</b>
+                                <li><input type="text" id="searchPostUrl" class="s_input icon_key"
+                                           placeholder="POST 搜索提交地址（searchPostUrl）"></li>
+                                示例：<b>searchkey={keyword}</b>
+                                <li><input type="text" id="searchPostFormTemplate" class="s_input icon_key"
+                                           placeholder="POST 表单模板（searchPostFormTemplate）"></li>
+                                示例：<b>可空，默认用上方「网站编码」</b>
+                                <li><input type="text" id="searchPostCharset" class="s_input icon_key"
+                                           placeholder="POST 返回页编码（searchPostCharset，可空）"></li>
+                                示例：<b>按站点搜索结果 HTML 编写；笔趣阁类多为两段数字路径</b>
+                                <li><input type="text" id="searchResultEntryPatten" class="s_input icon_key"
+                                           placeholder="搜索结果条目正则（searchResultEntryPatten）"></li>
 
                                 <li><input type="button" onclick="updateCrawlSource()" name="btnRegister" value="提交"
                                            id="btnRegister" class="btn_red"></li>
@@ -277,6 +291,10 @@
             $("#contentEnd").val(crawlRule.contentEnd);
             $("#filterContent").val(crawlRule.filterContent);
             $("#charset").val(crawlRule.charset);
+            $("#searchPostUrl").val(crawlRule.searchPostUrl || "");
+            $("#searchPostFormTemplate").val(crawlRule.searchPostFormTemplate || "");
+            $("#searchPostCharset").val(crawlRule.searchPostCharset || "");
+            $("#searchResultEntryPatten").val(crawlRule.searchResultEntryPatten || "");
 
         }
     }
@@ -504,6 +522,22 @@
             crawlRule.charset = charset;
         }
 
+        var searchPostUrl = $.trim($("#searchPostUrl").val() || "");
+        if (searchPostUrl.length > 0) {
+            crawlRule.searchPostUrl = searchPostUrl;
+        }
+        var searchPostFormTemplate = $.trim($("#searchPostFormTemplate").val() || "");
+        if (searchPostFormTemplate.length > 0) {
+            crawlRule.searchPostFormTemplate = searchPostFormTemplate;
+        }
+        var searchPostCharset = $.trim($("#searchPostCharset").val() || "");
+        if (searchPostCharset.length > 0) {
+            crawlRule.searchPostCharset = searchPostCharset;
+        }
+        var searchResultEntryPatten = $.trim($("#searchResultEntryPatten").val() || "");
+        if (searchResultEntryPatten.length > 0) {
+            crawlRule.searchResultEntryPatten = searchResultEntryPatten;
+        }
 
         $.ajax({
             type: "POST",

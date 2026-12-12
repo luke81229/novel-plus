@@ -1,0 +1,119 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
+        "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <head>
+        <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+        <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1"/>
+        <title>封面转存调度-爬虫管理</title>
+        <link rel="stylesheet" href="/css/base.css?v=1"/>
+        <link rel="stylesheet" href="/css/user.css"/>
+    </head>
+</head>
+<body class="">
+
+<div th:replace="~{crawl/header :: header}">
+</div>
+
+<div class="main box_center cf">
+    <div class="userBox cf">
+        <div class="my_l">
+            <ul class="log_list">
+                <li><a class="link_1" href="/">爬虫源管理</a></li>
+                <li><a class="link_1" href="/crawl/crawlSingleTask_list.html">单本采集管理</a></li>
+                <li><a class="link_1" href="/crawl/xiaoshuo_legacy_sync.html">老库同步</a></li>
+                <li><a class="link_1 on" href="/crawl/book_cover_persist.html">封面转存</a></li>
+                <li><a class="link_1" href="/crawl/crawlSource_test.html" target="_blank">规则测试</a></li>
+            </ul>
+        </div>
+        <div class="my_r">
+            <div class="my_bookshelf">
+                <div class="title cf">
+                    <h2 class="fl">封面转存（远程 → 本地/OSS）</h2>
+                </div>
+                <div class="userBox cf" style="padding:16px 0;">
+                    <p style="color:#666;margin-bottom:12px;">
+                        对应接口 <code>POST /crawl/scheduleBookCoverPersist</code>。需 <code>pic.save.type=2</code>。
+                        填写 <strong>远程 coverUrl</strong> 时<strong>只能填一本书 id</strong>。
+                    </p>
+                    <ul class="log_list">
+                        <li><span id="LabErr"></span></li>
+                        <b>单本书 id：</b>
+                        <li><input type="text" id="npBookId" class="s_input icon_key" placeholder="novel_plus.book.id"/></li>
+                        <b>或多本逗号分隔：</b>
+                        <li><textarea id="npBookIdsCsv" class="s_input icon_key" rows="3" placeholder="1,2,3"></textarea></li>
+                        <b>可选远程封面 URL（http/https，仅单本时填写）：</b>
+                        <li><input type="text" id="coverUrl" class="s_input icon_key" style="width:90%;"
+                                   placeholder="https://..."/></li>
+                        <li><input type="button" onclick="submitCover()" value="提交排队" class="btn_red"/></li>
+                    </ul>
+                    <pre id="resultBox" style="margin-top:16px;padding:10px;background:#f5f5f5;display:none;white-space:pre-wrap;"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+</body>
+<script src="/javascript/jquery-1.8.0.min.js" type="text/javascript"></script>
+<script src="/layui/layui.all.js" type="text/javascript"></script>
+<script src="/javascript/header.js" type="text/javascript"></script>
+<script src="/javascript/user.js" type="text/javascript"></script>
+<script type="text/javascript">
+    function submitCover() {
+        var id = $.trim($("#npBookId").val());
+        var csv = $.trim($("#npBookIdsCsv").val());
+        var cover = $.trim($("#coverUrl").val());
+        if (!id && !csv) {
+            layer.alert("请填写单本书 id 或逗号分隔的多本书 id");
+            return;
+        }
+        if (cover) {
+            var n = 0;
+            if (id) {
+                n++;
+            }
+            if (csv) {
+                var ps = csv.split(",");
+                for (var i = 0; i < ps.length; i++) {
+                    if ($.trim(ps[i])) {
+                        n++;
+                    }
+                }
+            }
+            if (n !== 1) {
+                layer.alert("填写 coverUrl 时必须且只能对应一本书 id（只填一行单本 id，或 CSV 里仅一个数字）");
+                return;
+            }
+        }
+        var data = {};
+        if (id) {
+            data.npBookId = id;
+        }
+        if (csv) {
+            data.npBookIdsCsv = csv;
+        }
+        if (cover) {
+            data.coverUrl = cover;
+        }
+        $.ajax({
+            type: "POST",
+            url: "/crawl/scheduleBookCoverPersist",
+            data: data,
+            dataType: "json",
+            success: function (res) {
+                if (res.code == 200) {
+                    $("#resultBox").text(JSON.stringify(res.data, null, 2)).show();
+                    layer.msg("已入队，请查看日志 crawl book pic persist");
+                } else {
+                    layer.alert(res.msg || "失败");
+                }
+            },
+            error: function (xhr) {
+                var t = xhr.responseText || xhr.statusText || "网络异常";
+                layer.alert(t.length > 500 ? t.substring(0, 500) + "…" : t);
+            }
+        });
+    }
+</script>
+</html>

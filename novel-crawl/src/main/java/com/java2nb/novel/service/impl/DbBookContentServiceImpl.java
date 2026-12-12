@@ -40,4 +40,10 @@ public class DbBookContentServiceImpl implements BookContentService {
                 .build()
                 .render(RenderingStrategies.MYBATIS3));
     }
+
+    @Override
+    public String readContent(Long bookId, Long indexId) {
+        return bookContentMapper.selectOne(q -> q.where(BookContentDynamicSqlSupport.indexId, isEqualTo(indexId)))
+            .map(BookContent::getContent).orElse(null);
+    }
 }

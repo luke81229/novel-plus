@@ -7,16 +7,23 @@ import com.java2nb.novel.mapper.*;
 import com.java2nb.novel.service.BookContentService;
 import com.java2nb.novel.service.BookService;
 import com.java2nb.novel.utils.Constants;
-import lombok.RequiredArgsConstructor;
+import com.java2nb.novel.crawlpic.CrawlBookPicPersistService;
+import com.java2nb.novel.xiaoshuo.XiaoshuoLegacySyncService;
+import lombok.extern.slf4j.Slf4j;
 import org.mybatis.dynamic.sql.render.RenderingStrategies;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -30,7 +37,7 @@ import static org.mybatis.dynamic.sql.select.SelectDSL.select;
  * @author Administrator
  */
 @Service
-@RequiredArgsConstructor
+@Slf4j
 public class BookServiceImpl implements BookService {
 
     private final CrawlBookMapper bookMapper;
@@ -41,8 +48,28 @@ public class BookServiceImpl implements BookService {
 
     private final Map<String, BookContentService> bookContentServiceMap;
 
+    private final Optional<XiaoshuoLegacySyncService> xiaoshuoLegacySyncService;
+
+    private final Optional<CrawlBookPicPersistService> crawlBookPicPersistService;
+
+    private final JdbcTemplate jdbcTemplate;
+
     @Value("${content.save.storage}")
     private String storageType;
+
+    public BookServiceImpl(CrawlBookMapper bookMapper, BookCategoryMapper bookCategoryMapper,
+        CrawlBookIndexMapper bookIndexMapper, Map<String, BookContentService> bookContentServiceMap,
+        Optional<XiaoshuoLegacySyncService> xiaoshuoLegacySyncService,
+        Optional<CrawlBookPicPersistService> crawlBookPicPersistService,
+        @Qualifier("jdbcTemplate") JdbcTemplate jdbcTemplate) {
+        this.bookMapper = bookMapper;
+        this.bookCategoryMapper = bookCategoryMapper;
+        this.bookIndexMapper = bookIndexMapper;
+        this.bookContentServiceMap = bookContentServiceMap;
+        this.xiaoshuoLegacySyncService = xiaoshuoLegacySyncService;
+        this.crawlBookPicPersistService = crawlBookPicPersistService;
+        this.jdbcTemplate = jdbcTemplate;
+    }
 
 
     @Override
@@ -156,12 +183,87 @@ public class BookServiceImpl implements BookService {
 
     }
 
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void appendCrawlChapterChunk(Book book, BookIndex bookIndex, BookContent bookContent,
+        Map<Integer, BookIndex> existBookIndexMap) {
+        Long bookId = book.getId();
+        if (bookId == null) {
+            throw new IllegalArgumentException("book.id is required for appendCrawlChapterChunk");
+        }
+        if (bookMapper.selectByPrimaryKey(bookId).isEmpty()) {
+            book.setCreateTime(new Date());
+            bookMapper.insertSelective(book);
+        }
+
+        boolean isUpdate = existBookIndexMap.containsKey(bookIndex.getIndexNum());
+        BookIndex prior = isUpdate ? existBookIndexMap.get(bookIndex.getIndexNum()) : null;
+
+        if (!isUpdate) {
+            bookIndex.setStorageType(storageType);
+            bookIndexMapper.insertSelective(bookIndex);
+            bookContentServiceMap.get(storageType).saveBookContent(bookContent, bookId);
+        } else {
+            bookIndexMapper.updateByPrimaryKeySelective(bookIndex);
+            bookContentServiceMap.get(prior.getStorageType()).updateBookContent(bookContent, bookId);
+        }
+
+        BookIndex refreshed = new BookIndex();
+        refreshed.setId(bookIndex.getId());
+        refreshed.setIndexNum(bookIndex.getIndexNum());
+        refreshed.setIndexName(bookIndex.getIndexName());
+        refreshed.setWordCount(bookIndex.getWordCount());
+        refreshed.setStorageType(isUpdate ? prior.getStorageType() : storageType);
+        existBookIndexMap.put(bookIndex.getIndexNum(), refreshed);
+
+        Book upd = new Book();
+        upd.setId(bookId);
+        upd.setWordCount(book.getWordCount());
+        upd.setLastIndexId(book.getLastIndexId());
+        upd.setLastIndexName(book.getLastIndexName());
+        upd.setLastIndexUpdateTime(book.getLastIndexUpdateTime());
+        upd.setUpdateTime(book.getUpdateTime());
+        upd.setBookName(null);
+        upd.setAuthorName(null);
+        if (Constants.VISIT_COUNT_DEFAULT.equals(book.getVisitCount())) {
+            upd.setVisitCount(null);
+        } else {
+            upd.setVisitCount(book.getVisitCount());
+        }
+        bookMapper.updateByPrimaryKeySelective(upd);
+
+        tryUpdateMapCrawlCheckpoint(bookId, bookIndex.getIndexNum());
+
+    }
+
+    @Override
+    public void completeCrawlBook(Long bookId) {
+        scheduleXiaoshuoLegacySyncAfterCommit(bookId);
+        scheduleCrawlBookPicPersistAfterCommit(bookId);
+    }
+
+    private void tryUpdateMapCrawlCheckpoint(Long npBookId, int indexNum) {
+        try {
+            jdbcTemplate.update(
+                "UPDATE crawl_xiaoshuo_novel_map SET crawl_last_saved_index_num = ? WHERE np_book_id = ?",
+                indexNum, npBookId);
+        } catch (Exception e) {
+            log.debug("crawl: crawl_xiaoshuo_novel_map crawl_last_saved_index_num update skipped npBookId={}: {}",
+                npBookId, e.getMessage());
+        }
+    }
+
     @Override
     public void updateCrawlLastTime(Long bookId) {
         Book book = new Book();
         book.setId(bookId);
         book.setCrawlLastTime(new Date());
         bookMapper.updateByPrimaryKeySelective(book);
+    }
+
+    @Override
+    public boolean bookExistsById(Long bookId) {
+        return bookId != null && bookMapper.selectByPrimaryKey(bookId).isPresent();
     }
 
     @Override
@@ -172,12 +274,52 @@ public class BookServiceImpl implements BookService {
                 .build()
                 .render(RenderingStrategies.MYBATIS3));
 
-        if (books.size() > 0) {
-            return books.get(0);
+        if (books.isEmpty()) {
+            return null;
         }
-
-        return null;
-
+        return bookMapper.selectByPrimaryKey(books.get(0).getId()).orElse(null);
     }
 
+    @Override
+    public Book queryBookById(Long id) {
+        if (id == null) {
+            return null;
+        }
+        return bookMapper.selectByPrimaryKey(id).orElse(null);
+    }
+
+    private void scheduleXiaoshuoLegacySyncAfterCommit(Long npBookId) {
+        xiaoshuoLegacySyncService.ifPresent(svc -> {
+            if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+                svc.scheduleSync(npBookId);
+                return;
+            }
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    svc.scheduleSync(npBookId);
+                }
+            });
+        });
+    }
+
+    private void scheduleCrawlBookPicPersistAfterCommit(Long bookId) {
+        crawlBookPicPersistService.ifPresent(svc -> {
+            if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+                svc.schedulePersist(bookId);
+                return;
+            }
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    svc.schedulePersist(bookId);
+                }
+            });
+        });
+    }
+
+    @Override
+    public String readChapterContent(Long bookId, BookIndex index) {
+        return bookContentServiceMap.get(index.getStorageType()).readContent(bookId, index.getId());
+    }
 }

@@ -24,6 +24,9 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
+ * 应用启动后拉起后台线程：自动更新队列（按条件轮询需更新的书）、单本采集任务队列。
+ * <p>日志文案为英文，便于检索；业务说明见中文注释。</p>
+ *
  * @author Administrator
  */
 @Component
@@ -44,7 +47,7 @@ public class StarterListener implements ServletContextInitializer {
     public void onStartup(ServletContext servletContext) {
         for (int i = 0; i < updateThreadCount; i++) {
             new Thread(() -> {
-                log.info("程序启动,开始执行自动更新线程。。。");
+                log.info("crawl: auto-update worker started");
                 while (true) {
                     try {
                         //1.查询最新目录更新时间在一个月之内的前100条需要更新的数据
@@ -54,8 +57,15 @@ public class StarterListener implements ServletContextInitializer {
                         synchronized (this) {
                             bookList = bookService.queryNeedUpdateBook(startDate, 100);
                         }
+                        if (!bookList.isEmpty()) {
+                            log.info("crawl: auto-update batch size={}", bookList.size());
+                        }
                         for (Book needUpdateBook : bookList) {
                             try {
+                                log.info(
+                                    "crawl: auto-update begin npBookId={} sourceBookId={} sourceId={} title={}",
+                                    needUpdateBook.getId(), needUpdateBook.getCrawlBookId(),
+                                    needUpdateBook.getCrawlSourceId(), needUpdateBook.getBookName());
                                 //查询爬虫源规则
                                 CrawlSource source = crawlService.queryCrawlSource(needUpdateBook.getCrawlSourceId());
                                 RuleBean ruleBean = new ObjectMapper().readValue(source.getCrawlRule(), RuleBean.class);
@@ -73,14 +83,20 @@ public class StarterListener implements ServletContextInitializer {
                                     Map<Integer, BookIndex> existBookIndexMap = bookService.queryExistBookIndexMap(
                                         needUpdateBook.getId());
                                     //解析章节目录
-                                    crawlParser.parseBookIndexAndContent(needUpdateBook.getCrawlBookId(), book,
+                                    boolean completed = crawlParser.parseBookIndexAndContent(needUpdateBook.getCrawlBookId(), book,
                                         ruleBean, existBookIndexMap, chapter -> {
                                             bookService.updateBookAndIndexAndContent(book, chapter.getBookIndexList(),
                                                 chapter.getBookContentList(), existBookIndexMap);
                                         });
+                                    if (completed) {
+                                        bookService.completeCrawlBook(book.getId());
+                                    }
                                 });
+                                log.info("crawl: auto-update done npBookId={} sourceBookId={}", needUpdateBook.getId(),
+                                    needUpdateBook.getCrawlBookId());
                             } catch (Exception e) {
-                                log.error(e.getMessage(), e);
+                                log.error("crawl: auto-update failed npBookId={} err={}", needUpdateBook.getId(),
+                                    e.getMessage(), e);
                             }
 
                         }
@@ -97,7 +113,7 @@ public class StarterListener implements ServletContextInitializer {
         }
 
         new Thread(() -> {
-            log.info("程序启动,开始执行单本采集任务线程。。。");
+            log.info("crawl: single-task worker started");
             while (true) {
                 CrawlSingleTask task = null;
                 byte crawlStatus = 0;
@@ -106,14 +122,28 @@ public class StarterListener implements ServletContextInitializer {
                     task = crawlService.getCrawlSingleTask();
 
                     if (task != null) {
+                        log.info(
+                            "crawl: single-task picked taskId={} sourceId={} catId={} sourceBookId={} bookName={}",
+                            task.getId(), task.getSourceId(), task.getCatId(), task.getSourceBookId(),
+                            task.getBookName());
                         //查询爬虫规则
                         CrawlSource source = crawlService.queryCrawlSource(task.getSourceId());
                         RuleBean ruleBean = new ObjectMapper().readValue(source.getCrawlRule(), RuleBean.class);
 
-                        if (crawlService.parseBookAndSave(task.getCatId(), ruleBean, task.getSourceId(),
-                            task.getSourceBookId())) {
-                            //采集成功
-                            crawlStatus = 1;
+                        CrawlParser.enterSingleBookTaskCrawlContext();
+                        try {
+                            if (crawlService.parseBookAndSave(task.getCatId(), ruleBean, task.getSourceId(),
+                                task.getSourceBookId())) {
+                                //采集成功
+                                crawlStatus = 1;
+                                log.info("crawl: single-task success taskId={} sourceBookId={}", task.getId(),
+                                    task.getSourceBookId());
+                            } else {
+                                log.warn("crawl: single-task failed taskId={} sourceBookId={}", task.getId(),
+                                    task.getSourceBookId());
+                            }
+                        } finally {
+                            CrawlParser.leaveSingleBookTaskCrawlContext();
                         }
 
                     }
@@ -122,10 +152,11 @@ public class StarterListener implements ServletContextInitializer {
                     TimeUnit.MINUTES.sleep(1);
 
                 } catch (Exception e) {
-                    log.error(e.getMessage(), e);
+                    log.error("crawl: single-task loop error err={}", e.getMessage(), e);
                 }
                 if (task != null) {
                     crawlService.updateCrawlSingleTask(task, crawlStatus);
+                    log.debug("crawl: single-task status saved taskId={} finalStatus={}", task.getId(), crawlStatus);
                 }
 
             }
