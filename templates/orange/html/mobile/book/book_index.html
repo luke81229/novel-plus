@@ -15,7 +15,7 @@
 
     </div>
 
-    <div th:include="mobile/common/css :: css"></div>
+    <div th:replace="~{mobile/common/css :: css}"></div>
 
     <style type="text/css">
 
@@ -72,12 +72,12 @@
 
 </div>
 </div>
-<div th:replace="mobile/common/footer :: footer">
+<div th:replace="~{mobile/common/footer :: footer}">
 </div>
 
 <a name="buttom"></a>
 </body>
-<div th:replace="mobile/common/js :: js">
+<div th:replace="~{mobile/common/js :: js}">
 </div>
 <script>
     $("#content").css("min-height",($(window).height()-60)+"px");

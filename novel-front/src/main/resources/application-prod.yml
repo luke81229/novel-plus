@@ -7,9 +7,11 @@ spring:
   thymeleaf:
     prefix: file:${user.dir}/templates/${templates.name}/html/
     suffix: .html
+    check-template: true
+    template-resolver-order: 1
   web:
     resources:
-      static-locations: file:${user.dir}/templates/${templates.name}/static/
+      static-locations: file:${user.dir}/templates/${templates.name}/static/,classpath:/static/
 
 #模版配置
 templates:
@@ -34,5 +36,3 @@ thread:
     keep-alive-time: 10
     #队列大小
     queue-size: 1000
-
-

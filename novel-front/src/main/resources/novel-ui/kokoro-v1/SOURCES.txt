@@ -1,0 +1,7 @@
+Kokoro-82M v1.0 by hexgrad, Apache-2.0 (see LICENSE.txt)
+https://huggingface.co/hexgrad/Kokoro-82M
+ONNX conversion and Mandarin voices (unmodified, model_quantized.onnx renamed to model.bin):
+https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231
+Chinese lexicon and vocabulary (tokens.txt embedded in the shared worker):
+https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0/tree/f7b96bb6bef5c5da4d3aa4f4e0498fbbf62dc78b
+Runtime shared with ../melo-v1/ (see its SOURCES.txt and notices).

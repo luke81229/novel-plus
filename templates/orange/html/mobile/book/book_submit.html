@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <title>小说提交</title>
 
-    <div th:include="common/css :: css"></div>
+    <div th:replace="~{common/css :: css}"></div>
 
 
 
@@ -57,12 +57,12 @@
 </form>
 </div>
 
-<div th:replace="common/footer :: footer">
+<div th:replace="~{common/footer :: footer}">
 </div>
 
 <a name="buttom"></a>
 </body>
-<div th:replace="common/js :: js"></div>
+<div th:replace="~{common/js :: js}"></div>
 
 
 <script>

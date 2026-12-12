@@ -1,0 +1,9 @@
+MeloTTS Chinese+English, MyShell.ai (MIT, see MeloTTS-LICENSE.txt)
+https://github.com/myshell-ai/MeloTTS
+https://huggingface.co/csukuangfj/vits-melo-tts-zh_en/tree/a0d5c6a264c0ef92d70d8661d8cc502d79627cd6
+model.bin is model.int8.onnx (unmodified). The vocabulary is embedded in worker.js.
+lexicon.txt is a subset of the upstream Chinese+English lexicon for Mandarin and single letters.
+
+ONNX Runtime Web 1.22.0, Microsoft (MIT, see ONNX-Runtime-LICENSE.txt and ThirdPartyNotices.txt)
+https://www.npmjs.com/package/onnxruntime-web/v/1.22.0
+runtime.bin is ort-wasm-simd-threaded.wasm. runtime.js is ort-wasm-simd-threaded.mjs.

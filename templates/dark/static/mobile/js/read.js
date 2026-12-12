@@ -22,7 +22,7 @@ function nr_setbg(intype){
         }
     }
     if(intype == "light"){
-        if(light.innerHTML == "关灯"){
+        if(light.classList.contains("lightoff")){
             document.cookie="light=yes;path=/";
             set("light","yes");
         }
@@ -126,7 +126,7 @@ function set(intype,p){
             lightdiv.className="button lighton";
             nr_body.style.backgroundColor = "#000";
             //nr_title.style.color = "#ccc";
-            nr1.style.color = "#999";
+            if (nr1) nr1.style.color = "#999";
 
             huyandiv.innerHTML = "护眼";
             huyandiv.className="button huyanon";
@@ -143,7 +143,7 @@ function set(intype,p){
             lightdiv.innerHTML = "关灯";
             lightdiv.className="button lightoff";
             nr_body.style.backgroundColor = "#fff";
-            nr1.style.color = "#000";
+            if (nr1) nr1.style.color = "#000";
             //nr_title.style.color = "#000";
             //pt_prev.style.cssText = "";
             //pt_mulu.style.cssText = "";
@@ -161,15 +161,16 @@ function set(intype,p){
             lightdiv.innerHTML = "关灯";
             lightdiv.className="button lightoff";
             huyandiv.className="button huyanoff";
-            nr_body.style.backgroundColor = "#005716";
-            nr1.style.color = "#000";
+            nr_body.style.backgroundColor = "#e6ecdd";
+            if (nr1) nr1.style.color = "#000";
             //pt_prev.style.cssText = "background-color:#0E7A18;color:#000;";
             //pt_mulu.style.cssText = "background-color:#0E7A18;color:#000;";
             //pt_next.style.cssText = "background-color:#0E7A18;color:#000;";
             //pb_prev.style.cssText = "background-color:#0E7A18;color:#000;";
             //pb_mulu.style.cssText = "background-color:#0E7A18;color:#000;";
             //pb_next.style.cssText = "background-color:#0E7A18;color:#000;";
-            shuqian_2.style.color = "#000";
+            const bookmark = document.getElementById("shuqian_2");
+            if (bookmark) bookmark.style.color = "#303b31";
         }
     }
     //字体
@@ -177,19 +178,19 @@ function set(intype,p){
         fontsmall.className="sizebg";
         if(p == "big"){
             fontbig.className="button sizebgon";
-            nr1.style.fontSize="25px";
+            if (nr1) nr1.style.fontSize="25px";
             fontmiddle.className="sizebg";
             fontsmall.className="sizebg";
         }
         if(p == "middle"){
             fontmiddle.className="button sizebgon";
-            nr1.style.fontSize = "20px";
+            if (nr1) nr1.style.fontSize = "20px";
             fontbig.className="sizebg";
             fontsmall.className="sizebg";
         }
         if(p == "small"){
             fontsmall.className="button sizebgon";
-            nr1.style.fontSize = "14px";
+            if (nr1) nr1.style.fontSize = "14px";
             fontbig.className="sizebg";
             fontmiddle.className="sizebg";
         }

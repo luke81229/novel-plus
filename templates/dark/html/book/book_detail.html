@@ -13,7 +13,7 @@
 
 
 
-    <div th:include="/common/css :: css"></div>
+    <div th:replace="~{/common/css :: css}"></div>
 
     <style type="text/css">
 
@@ -181,13 +181,13 @@
 -->
 </div>
 
-<div th:replace="/common/footer :: footer">
+<div th:replace="~{/common/footer :: footer}">
 </div>
 
 
 
 </body>
-<div th:replace="/common/js :: js">
+<div th:replace="~{/common/js :: js}">
 </div>
 <script>
     //查询是否在书架

@@ -13,7 +13,7 @@
           th:content="${application.website.description}"/>
 
 
-    <div th:include="mobile/common/css :: css"></div>
+    <div th:replace="~{mobile/common/css :: css}"></div>
 
     <style>
 
@@ -204,11 +204,11 @@
 
 </div>
 
-<div th:replace="mobile/common/footer :: footer">
+<div th:replace="~{mobile/common/footer :: footer}">
 </div>
 </body>
 
-<div th:replace="mobile/common/js :: js">
+<div th:replace="~{mobile/common/js :: js}">
 </div>
 
 

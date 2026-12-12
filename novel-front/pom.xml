@@ -18,6 +18,13 @@
         <dependency>
             <groupId>com.java2nb</groupId>
             <artifactId>novel-common</artifactId>
+            <exclusions>
+                <!-- The front end has no WebSocket endpoints. -->
+                <exclusion>
+                    <groupId>io.undertow</groupId>
+                    <artifactId>undertow-websockets-jsr</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <dependency>
@@ -70,6 +77,16 @@
 
     <build>
         <plugins>
+            <!-- The browser fetches these pinned assets directly from upstream. -->
+            <plugin>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <excludes>
+                        <exclude>novel-ui/kokoro-v1/*.bin</exclude>
+                        <exclude>novel-ui/melo-v1/*.bin</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

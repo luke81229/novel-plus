@@ -5,3 +5,6 @@
 **/*.iml
 **/.DS_Store
 
+# 浏览器离线 AI 语音模型
+/novel-front/src/main/resources/novel-ui/kokoro-v1/*.bin
+/novel-front/src/main/resources/novel-ui/melo-v1/*.bin

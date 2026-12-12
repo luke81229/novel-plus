@@ -13,7 +13,7 @@
           th:content="${application.website.description}"/>
 
 
-    <div th:include="/common/css :: css"></div>
+    <div th:replace="~{/common/css :: css}"></div>
 
     <style>
 
@@ -217,9 +217,9 @@
 </div>
 
 <div style="clear: both"></div>
-<div th:replace="/common/footer :: footer">
+<div th:replace="~{/common/footer :: footer}">
 </div>
-<div th:replace="/common/js :: js">
+<div th:replace="~{/common/js :: js}">
 </div>
 
 <script src="/js/wap_collect.js"></script>

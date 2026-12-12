@@ -1,7 +1,7 @@
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
         "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.w3.org/1999/xhtml">
-<head th:replace="common/header :: common_head(~{::title},~{::meta},~{::link},~{})">
+<head th:replace="~{common/header :: common_head(~{::title},~{::meta},~{::link},~{})}">
     <title th:utext="${book.bookName}+'_'+${bookIndex.indexName}+'_'+${application.website.name}"></title>
     <meta name="keywords"
           th:content="${book.bookName}+'官方首发,'+${book.bookName}+'小说,'+${book.bookName}+'最新章节,'+${book.bookName}+'txt下载,'+${book.bookName}+'无弹窗,'+${book.bookName}+'吧,'+${book.bookName}+'离线完本'"/>
@@ -23,7 +23,7 @@
     }
 
 </style>
-<div th:replace="common/js :: js"></div>
+<div th:replace="~{common/js :: js}"></div>
 <script src="/javascript/bookdetail.js" type="text/javascript"></script>
 <script type="text/javascript">
     BookDetail.SetReadFontFamilyClear(0);
@@ -47,7 +47,7 @@
 <input type="hidden" id="logo" th:value="${application.website.logo}"/>
 <input type="hidden" id="logoDark" th:value="${application.website.logoDark}"/>
 
-<div th:replace="common/top :: top('10')">
+<div th:replace="~{common/top :: top('10')}">
 </div>
 
 <div id="showDetail">
@@ -397,5 +397,6 @@
     $.post("/book/addVisitCount", {"bookId": $("#bookId").val()}, function () {
     });
 </script>
+<script type="module" src="/novel-ui/read-aloud.js?v=26"></script>
 </body>
 </html>

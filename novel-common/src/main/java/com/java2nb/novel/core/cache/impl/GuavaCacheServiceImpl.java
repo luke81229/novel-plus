@@ -2,7 +2,6 @@ package com.java2nb.novel.core.cache.impl;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import com.java2nb.novel.core.cache.CacheService;
@@ -69,7 +68,7 @@ public class GuavaCacheServiceImpl implements CacheService, InitializingBean, Di
             log.debug("String key expired or not found. key={}", key);
             return null;
         }
-        log.debug("Get string from cache. key={}, value={}", key, val.getValue());
+        log.debug("Get string from cache. key={}", key);
         return val.getValue();
     }
 
@@ -81,7 +80,7 @@ public class GuavaCacheServiceImpl implements CacheService, InitializingBean, Di
     @Override
     public void set(String key, String value, long timeout) {
         stringCache.put(key, new TimedCacheValue<>(value, timeout));
-        log.debug("Set string in cache. key={}, value={}, ttl={}s", key, value, timeout);
+        log.debug("Set string in cache. key={}, ttl={}s", key, timeout);
     }
 
     @Override
@@ -92,7 +91,7 @@ public class GuavaCacheServiceImpl implements CacheService, InitializingBean, Di
             log.debug("Object key expired or not found. key={}", key);
             return null;
         }
-        log.debug("Get object from cache. key={}, value={}", key, val.getValue());
+        log.debug("Get object from cache. key={}", key);
         return val.getValue();
     }
 
@@ -104,7 +103,7 @@ public class GuavaCacheServiceImpl implements CacheService, InitializingBean, Di
     @Override
     public void setObject(String key, Object value, long timeout) {
         objectCache.put(key, new TimedCacheValue<>(value, timeout));
-        log.debug("Set object in cache. key={}, value={}, ttl={}s", key, value, timeout);
+        log.debug("Set object in cache. key={}, ttl={}s", key, timeout);
     }
 
     @Override
@@ -132,12 +131,11 @@ public class GuavaCacheServiceImpl implements CacheService, InitializingBean, Di
         log.debug("Updated TTL for key={} to {} seconds", key, timeout);
     }
 
-    private void persistToDisk() {
+    private synchronized void persistToDisk() {
         try {
-            ObjectNode root = objectMapper.createObjectNode();
-            root.set("stringCache", objectMapper.valueToTree(stringCache.asMap()));
-            root.set("objectCache", objectMapper.valueToTree(objectCache.asMap()));
-            objectMapper.writerWithDefaultPrettyPrinter().writeValue(new File(PERSIST_FILE), root);
+            // Domain objects lose their Java types in generic JSON. Rebuild them from the DB.
+            stringCache.asMap().values().removeIf(TimedCacheValue::isExpired);
+            objectMapper.writeValue(new File(PERSIST_FILE), Map.of("stringCache", stringCache.asMap()));
             log.debug("Cache persisted to file: {}", PERSIST_FILE);
         } catch (Exception e) {
             log.error("Failed to persist cache to file: {}", e.getMessage(), e);
@@ -147,21 +145,17 @@ public class GuavaCacheServiceImpl implements CacheService, InitializingBean, Di
     private void loadFromDisk() {
         File file = new File(PERSIST_FILE);
         if (!file.exists()) {
-            log.warn("Cache file not found, skipping load: {}", PERSIST_FILE);
+            log.debug("Cache file not found, skipping load: {}", PERSIST_FILE);
             return;
         }
         try {
-            ObjectNode root = (ObjectNode) objectMapper.readTree(file);
-            Map<String, TimedCacheValue<String>> strMap = objectMapper.convertValue(
-                    root.get("stringCache"),
-                    new TypeReference<>() {}
-            );
-            Map<String, TimedCacheValue<Object>> objMap = objectMapper.convertValue(
-                    root.get("objectCache"),
-                    new TypeReference<>() {}
-            );
-            if (strMap != null) strMap.forEach(stringCache::put);
-            if (objMap != null) objMap.forEach(objectCache::put);
+            var entries = objectMapper.readTree(file).path("stringCache");
+            if (!entries.isObject()) return;
+            Map<String, TimedCacheValue<String>> strings = objectMapper.convertValue(entries, new TypeReference<>() {});
+            strings.forEach((key, entry) -> {
+                // Legacy snapshots lack expireAt; never grant them a fresh TTL.
+                if (entry != null && entry.getValue() != null) stringCache.put(key, entry);
+            });
             log.info("Cache loaded from file: {}", PERSIST_FILE);
         } catch (Exception e) {
             log.warn("Failed to load cache from file: {}", e.getMessage());

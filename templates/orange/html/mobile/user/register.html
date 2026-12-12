@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <title>注册</title>
 
-    <div th:include="mobile/common/css :: css"></div>
+    <div th:replace="~{mobile/common/css :: css}"></div>
 
 
 </head>
@@ -62,10 +62,10 @@
 </form>
 
 
-<div th:replace="mobile/common/footer :: footer">
+<div th:replace="~{mobile/common/footer :: footer}">
 </div>
 </body>
-<div th:replace="mobile/common/js :: js">
+<div th:replace="~{mobile/common/js :: js}">
 </div>
 <script type="text/javascript">
     $("#form1").css("min-height",($(window).height() - 140)+"px")

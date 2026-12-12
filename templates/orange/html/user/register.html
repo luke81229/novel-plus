@@ -1,7 +1,7 @@
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
         "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml">
-<head th:replace="common/header :: common_head(~{::title},~{::meta},~{::link},~{})">
+<head th:replace="~{common/header :: common_head(~{::title},~{::meta},~{::link},~{})}">
     <title th:text="'会员注册_'+${application.website.name}"></title>
     <meta name="keywords" th:content="'会员注册,个人中心,'+${application.website.name}+'小说,'+${application.website.name}"/>
     <meta name="description"
@@ -10,7 +10,7 @@
 </head>
 <body class="">
 
-<div th:replace="common/top :: top('')">
+<div th:replace="~{common/top :: top('')}">
 </div>
 
 <div class="main box_center cf">
@@ -53,9 +53,9 @@
     </div>
 </div>
 
-<div th:replace="common/footer :: footer">
+<div th:replace="~{common/footer :: footer}">
 </div>
-<div th:replace="common/js :: js"></div>
+<div th:replace="~{common/js :: js}"></div>
 <script language="javascript" type="text/javascript">
     $("#chkd").click();
     $(function () {

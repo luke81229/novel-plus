@@ -15,7 +15,7 @@
 </head>
 <body>
 <!--header-->
-<div th:replace="common/top :: top('0')">
+<div th:replace="~{common/top :: top('0')}">
 </div>
 <!--/header-->
 <!--container-->
@@ -89,7 +89,7 @@
     <script src="/javascript/focus.js"></script>
     <!--/container-->
     <!--footer-->
-    <div th:replace="common/footer :: footer">
+    <div th:replace="~{common/footer :: footer}">
     </div>
     <!--/footer-->
 

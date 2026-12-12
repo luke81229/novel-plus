@@ -1,0 +1,4 @@
+OpenCC-JS 1.4.2 (cn2t.js) https://github.com/nk2028/opencc-js
+i18n-jsautotranslate 4.0.0 (index.js as translate.js) https://github.com/xnx3/translate
+Files copied unmodified from npm packages verified against registry SHA-512.
+See each directory for license and attribution.

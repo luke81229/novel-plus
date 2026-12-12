@@ -12,7 +12,7 @@
     <meta name="description"
           th:content="${application.seoConfig.page['mh-search.description']}">
 
-    <div th:include="common/css :: css"></div>
+    <div th:replace="~{common/css :: css}"></div>
 
     </div>
 
@@ -153,13 +153,13 @@
 <div id="books" style="text-align: center"></div>
 
 
-<div th:replace="common/soft_footer :: footer">
+<div th:replace="~{common/soft_footer :: footer}">
 </div>
 
 <a name="buttom"></a>
 </body>
 
-<div th:replace="common/js :: js"></div>
+<div th:replace="~{common/js :: js}"></div>
 <script src="/js/lazyload.js"></script>
 
 <script>
